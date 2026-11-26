@@ -15,6 +15,8 @@ This corpus contains chronological tweets from Thai users, where each user is la
 | `Dataset/users.csv` | One row per user with depression and anxiety labels |
 | `Dataset/timelines_all.csv` | Chronological tweets per user with emotion-intensity labels with all emotions annotated by annotator |
 | `Dataset/timelines_ds.csv` | Chronological tweets per user with emotion-intensity labels aggregated using Dawid-Skene algorithm |
+| `Dataset/high_agreement_subset/subset_majority_intensity.csv` | High-agreement subset: 913 tweets with emotion-intensity labels for eight Plutchik emotions, aggregated by majority vote |
+| `Dataset/high_agreement_subset/subset_dawidskene_intensity.csv` | High-agreement subset: the same tweets with emotion-intensity labels aggregated using Dawid-Skene algorithm |
 
 **Label encoding** — the users file contains both gold string labels (`gold_depression`: `"depressed"`/`"none"`, `gold_anxiety`: `"anxious"`/`"none"`) and binary labels (`depression`/`anxiety`: `0` = absent, `1` = present).
 
@@ -138,6 +140,71 @@ user_emotion_profile = user_emotion_profile.merge(
 )
 print(user_emotion_profile.head())
 ```
+
+---
+
+## High-Agreement Subset
+
+The agreement among the five emotion annotators is low across the full corpus. The high-agreement subset contains only the tweets on which the annotators largely agreed. It is intended for users who need higher-confidence emotion labels. The full corpus still keeps all annotations.
+
+### How the subset was built
+
+1. The fine-grained emotion labels of each annotator were mapped to Plutchik's eight basic emotions: `anger`, `anticipation`, `disgust`, `fear`, `joy`, `sadness`, `surprise`, `trust`. The `neutral` label was not mapped. An annotator who selected only `neutral` therefore assigned no emotion to the tweet.
+2. For each tweet, the Jaccard similarity was calculated for every pair of the five annotators (ten pairs). It is the number of emotions selected by both annotators divided by the number of distinct emotions selected by either of them. If neither annotator selected an emotion, the pair scores 1.
+3. The agreement score of a tweet is the average of its ten pairwise similarities.
+4. A tweet was kept if all five annotators annotated it and its agreement score was at least 0.6.
+
+The subset contains 913 tweets (14.2% of the corpus) from 103 participants. Of these participants, 42 are labelled as depressed and 23 as anxious. Krippendorff's alpha over the eight emotions rises from 0.163 on the full corpus to 0.582 on the subset.
+
+| Agreement threshold | Tweets (%) | Krippendorff's alpha | Participants (depressed/anxious) |
+|---|---|---|---|
+| Full corpus | 6,420 (100.0) | 0.163 | 165 (60/34) |
+| ≥ 0.4 | 1,795 (28.0) | 0.428 | 127 (49/26) |
+| ≥ 0.5 | 1,061 (16.5) | 0.531 | 108 (44/23) |
+| **≥ 0.6 (released)** | **913 (14.2)** | **0.582** | **103 (42/23)** |
+| ≥ 0.7 | 414 (6.4) | 0.679 | 63 (22/12) |
+| ≥ 0.8 | 370 (5.8) | 0.732 | 59 (22/11) |
+
+### Two label variants
+
+- **Majority vote** (`subset_majority_intensity.csv`): an emotion is assigned if at least three of the five annotators selected it.
+- **Dawid-Skene** (`subset_dawidskene_intensity.csv`): emotions aggregated with the Dawid-Skene algorithm.
+
+The two variants give identical labels for 97.4% of the tweets. The remaining 24 tweets differ by a single emotion, mostly `trust`. In 41 tweets no emotion is assigned, because four of the five annotators selected only `neutral`.
+
+### Columns
+
+Both files have the same columns: `participant_id`, `created_date`, `anonymised_text`, `agreement_score`, followed by the eight emotion columns.
+- `participant_id`, `created_date`, `anonymised_text`: the same values as in `Dataset/timelines_all.csv` and `Dataset/users.csv`.
+- `agreement_score`: the tweet's agreement score (0.6 to 1.0). Use it to select a stricter subset, for example `>= 0.7`.
+- Emotion columns: the intensity of each assigned emotion, from 0.0 to 1.0. It is the highest manually annotated intensity among the fine-grained emotions that the Plutchik emotion covers. A value above `0.0` means the emotion is assigned. `0.0` means it is not assigned.
+
+### Usage
+
+```python
+import pandas as pd
+
+subset = pd.read_csv("Dataset/high_agreement_subset/subset_majority_intensity.csv", index_col=0)
+users = pd.read_csv("Dataset/users.csv", index_col=0)
+
+# Add the depression and anxiety labels of each participant
+subset = subset.merge(users, on="participant_id")
+
+# Select a stricter subset
+strict = subset[subset["agreement_score"] >= 0.7]
+
+# Binary labels: an emotion is assigned when its intensity is above zero
+emotions = ["anger", "anticipation", "disgust", "fear", "joy", "sadness", "surprise", "trust"]
+labels = (subset[emotions] > 0).astype(int)
+```
+
+To link a subset tweet to the full timelines, match on `participant_id`, `created_date` and `anonymised_text` together. `participant_id` and `created_date` alone are not unique in the full corpus.
+
+### Limitations
+
+- The subset is more reliable than the full corpus, but its Krippendorff's alpha (0.582) is still below 0.67.
+- Most tweets are labelled with `joy`, `anticipation` or `surprise`. `fear`, `trust` and `disgust` are rare. Agreement on `disgust` and `trust` remains close to zero, so use these two emotions with caution.
+- Most participants have only a few tweets in the subset (a median of two). The subset suits tweet-level emotion analysis rather than user-level detection of depression and anxiety.
 
 ---
 
