@@ -217,13 +217,7 @@ labels = (subset[emotions] > 0).astype(int)
 
 To link a subset tweet to the full timelines, match on `participant_id`, `created_date` and `anonymised_text` together. `participant_id` and `created_date` alone are not unique in the full corpus.
 
-### Limitations
 
-- The subset is more reliable than the full corpus, but its Krippendorff's alpha (0.582) is still below 0.67.
-- Most tweets are labelled with `joy`, `anticipation` or `surprise`. `fear`, `trust` and `disgust` are rare. Agreement on `disgust` and `trust` remains close to zero, so use these two emotions with caution.
-- Most participants have only a few tweets in the subset (a median of two). The subset suits tweet-level emotion analysis rather than user-level detection of depression and anxiety.
-
----
 
 <!--
 ## Citation
